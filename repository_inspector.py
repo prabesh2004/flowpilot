@@ -8,12 +8,20 @@ GITHUB_API_HEADERS = {"Accept": "application/vnd.github+json"}
 REQUEST_TIMEOUT_SECONDS = 10.0
 
 
+class InvalidRepositoryIdError(ValueError):
+    """Raised when a repository identifier is malformed."""
+
+
 class RepositoryRequestError(Exception):
     """Raised when repository metadata cannot be retrieved from GitHub."""
 
 
 class RepositoryNotFoundError(RepositoryRequestError):
     """Raised when a public repository cannot be found or accessed."""
+
+
+class RepositoryTimeoutError(RepositoryRequestError):
+    """Raised when a request to GitHub times out."""
 
 
 class RepositoryDataError(Exception):
@@ -36,11 +44,13 @@ def parse_repository_id(repository_id: str) -> tuple[str, str]:
     parts = stripped_id.split("/")
 
     if len(parts) != 2:
-        raise ValueError("Invalid repository identifier. Expected format: 'owner/repo'.")
+        raise InvalidRepositoryIdError(
+            "Invalid repository identifier. Expected format: 'owner/repo'."
+        )
 
     owner, repo = parts
     if not owner or not repo:
-        raise ValueError(
+        raise InvalidRepositoryIdError(
             "Invalid repository identifier. Owner and repo cannot be empty."
         )
 
@@ -65,7 +75,7 @@ def fetch_repository_metadata(repository_id: str) -> dict[str, object]:
         )
         response.raise_for_status()
     except httpx.TimeoutException as error:
-        raise RepositoryRequestError(
+        raise RepositoryTimeoutError(
             f"GitHub request timed out while inspecting '{repository_id}'."
         ) from error
     except httpx.HTTPStatusError as error:

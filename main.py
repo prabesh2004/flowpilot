@@ -1,7 +1,15 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from repository_inspector import RepositoryReport, inspect_repository
+from repository_inspector import (
+    InvalidRepositoryIdError,
+    RepositoryDataError,
+    RepositoryNotFoundError,
+    RepositoryReport,
+    RepositoryRequestError,
+    RepositoryTimeoutError,
+    inspect_repository,
+)
 
 
 class RepositoryResponse(BaseModel):
@@ -23,4 +31,25 @@ def health() -> dict[str, str]:
 @app.get("/repositories/{owner}/{repo}", response_model=RepositoryResponse)
 def get_repository_report(owner: str, repo: str) -> RepositoryReport:
     repository_id = f"{owner}/{repo}"
-    return inspect_repository(repository_id)
+    try:
+        return inspect_repository(repository_id)
+    except InvalidRepositoryIdError as error:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid repository identifier. Expected format: 'owner/repo'.",
+        ) from error
+    except RepositoryNotFoundError as error:
+        raise HTTPException(
+            status_code=404,
+            detail="Public repository not found or not accessible.",
+        ) from error
+    except RepositoryTimeoutError as error:
+        raise HTTPException(
+            status_code=504,
+            detail="GitHub did not respond in time.",
+        ) from error
+    except (RepositoryRequestError, RepositoryDataError) as error:
+        raise HTTPException(
+            status_code=502,
+            detail="Could not retrieve repository metadata from GitHub.",
+        ) from error

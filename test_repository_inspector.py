@@ -6,9 +6,11 @@ import pytest
 from repository_inspector import (
     GITHUB_API_HEADERS,
     REQUEST_TIMEOUT_SECONDS,
+    InvalidRepositoryIdError,
     RepositoryDataError,
     RepositoryNotFoundError,
     RepositoryRequestError,
+    RepositoryTimeoutError,
     build_repository_report,
     build_repository_api_url,
     fetch_repository_metadata,
@@ -38,7 +40,7 @@ def test_parse_repository_id_strips_surrounding_whitespace():
     ],
 )
 def test_parse_repository_id_rejects_invalid_identifiers(invalid_id):
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidRepositoryIdError):
         parse_repository_id(invalid_id)
 
 
@@ -102,7 +104,7 @@ def test_fetch_repository_metadata_raises_for_timeout():
         "repository_inspector.httpx.get",
         side_effect=timeout_error,
     ):
-        with pytest.raises(RepositoryRequestError, match="timed out") as error:
+        with pytest.raises(RepositoryTimeoutError, match="timed out") as error:
             fetch_repository_metadata("octocat/Hello-World")
 
     assert error.value.__cause__ is timeout_error
