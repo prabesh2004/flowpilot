@@ -61,7 +61,9 @@ def test_repository_endpoint_returns_report():
         "url": "https://github.com/octocat/Hello-World",
     }
 
-    with patch("main.inspect_repository", return_value=expected_report) as mock_inspect:
+    with patch(
+        "repository_routes.inspect_repository", return_value=expected_report
+    ) as mock_inspect:
         response = client.get("/repositories/octocat/Hello-World")
 
     assert response.status_code == 200
@@ -103,7 +105,7 @@ def test_repository_endpoint_builds_report_from_github_metadata():
 
 
 def test_repository_endpoint_returns_404_for_missing_repository():
-    with patch("main.inspect_repository", side_effect=RepositoryNotFoundError):
+    with patch("repository_routes.inspect_repository", side_effect=RepositoryNotFoundError):
         response = client.get("/repositories/octocat/missing-repository")
 
     assert response.status_code == 404
@@ -125,7 +127,7 @@ def test_repository_endpoint_rejects_blank_owner_before_contacting_github():
 
 @pytest.mark.parametrize("error", [RepositoryRequestError, RepositoryDataError])
 def test_repository_endpoint_returns_502_when_github_metadata_is_unavailable(error):
-    with patch("main.inspect_repository", side_effect=error):
+    with patch("repository_routes.inspect_repository", side_effect=error):
         response = client.get("/repositories/octocat/Hello-World")
 
     assert response.status_code == 502
@@ -135,7 +137,7 @@ def test_repository_endpoint_returns_502_when_github_metadata_is_unavailable(err
 
 
 def test_repository_endpoint_returns_504_when_github_times_out():
-    with patch("main.inspect_repository", side_effect=RepositoryTimeoutError):
+    with patch("repository_routes.inspect_repository", side_effect=RepositoryTimeoutError):
         response = client.get("/repositories/octocat/Hello-World")
 
     assert response.status_code == 504

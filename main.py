@@ -1,62 +1,12 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 
-from api_models import ErrorResponse, RepositoryResponse
-from repository_inspector import (
-    InvalidRepositoryIdError,
-    RepositoryDataError,
-    RepositoryNotFoundError,
-    RepositoryReport,
-    RepositoryRequestError,
-    RepositoryTimeoutError,
-    inspect_repository,
-)
+from repository_routes import router as repository_router
 
 
 app = FastAPI()
+app.include_router(repository_router)
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
-
-
-@app.get(
-    "/repositories/{owner}/{repo}",
-    response_model=RepositoryResponse,
-    responses={
-        400: {"model": ErrorResponse, "description": "Invalid repository identifier."},
-        404: {
-            "model": ErrorResponse,
-            "description": "Repository missing or inaccessible.",
-        },
-        502: {
-            "model": ErrorResponse,
-            "description": "GitHub metadata could not be retrieved or used.",
-        },
-        504: {"model": ErrorResponse, "description": "The GitHub request timed out."},
-    },
-)
-def get_repository_report(owner: str, repo: str) -> RepositoryReport:
-    repository_id = f"{owner}/{repo}"
-    try:
-        return inspect_repository(repository_id)
-    except InvalidRepositoryIdError as error:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid repository identifier. Expected format: 'owner/repo'.",
-        ) from error
-    except RepositoryNotFoundError as error:
-        raise HTTPException(
-            status_code=404,
-            detail="Public repository not found or not accessible.",
-        ) from error
-    except RepositoryTimeoutError as error:
-        raise HTTPException(
-            status_code=504,
-            detail="GitHub did not respond in time.",
-        ) from error
-    except (RepositoryRequestError, RepositoryDataError) as error:
-        raise HTTPException(
-            status_code=502,
-            detail="Could not retrieve repository metadata from GitHub.",
-        ) from error
