@@ -1,11 +1,15 @@
 from unittest.mock import patch
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from main import RepositoryResponse, app
+from api_models import RepositoryResponse
+from main import app
 from repository_inspector import (
+    GITHUB_API_HEADERS,
+    REQUEST_TIMEOUT_SECONDS,
     RepositoryDataError,
     RepositoryNotFoundError,
     RepositoryRequestError,
@@ -65,6 +69,39 @@ def test_repository_endpoint_returns_report():
     mock_inspect.assert_called_once_with("octocat/Hello-World")
 
 
+def test_repository_endpoint_builds_report_from_github_metadata():
+    github_url = "https://api.github.com/repos/octocat/Hello-World"
+    github_response = httpx.Response(
+        status_code=200,
+        request=httpx.Request("GET", github_url),
+        json={
+            "name": "Hello-World",
+            "description": None,
+            "language": "Python",
+            "stargazers_count": 42,
+            "html_url": "https://github.com/octocat/Hello-World",
+            "full_name": "octocat/Hello-World",
+        },
+    )
+
+    with patch("repository_inspector.httpx.get", return_value=github_response) as mock_get:
+        response = client.get("/repositories/octocat/Hello-World")
+
+    mock_get.assert_called_once_with(
+        github_url,
+        headers=GITHUB_API_HEADERS,
+        timeout=REQUEST_TIMEOUT_SECONDS,
+    )
+    assert response.status_code == 200
+    assert response.json() == {
+        "name": "Hello-World",
+        "description": None,
+        "language": "Python",
+        "stars": 42,
+        "url": "https://github.com/octocat/Hello-World",
+    }
+
+
 def test_repository_endpoint_returns_404_for_missing_repository():
     with patch("main.inspect_repository", side_effect=RepositoryNotFoundError):
         response = client.get("/repositories/octocat/missing-repository")
@@ -103,3 +140,18 @@ def test_repository_endpoint_returns_504_when_github_times_out():
 
     assert response.status_code == 504
     assert response.json() == {"detail": "GitHub did not respond in time."}
+
+
+def test_repository_endpoint_documents_error_responses():
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    schema = response.json()
+    responses = schema["paths"]["/repositories/{owner}/{repo}"]["get"]["responses"]
+    for status in ("400", "404", "502", "504"):
+        error_schema = responses[status]["content"]["application/json"]["schema"]
+        assert error_schema["$ref"] == "#/components/schemas/ErrorResponse"
+
+    error_model = schema["components"]["schemas"]["ErrorResponse"]
+    assert "detail" in error_model["required"]
+    assert error_model["properties"]["detail"]["type"] == "string"

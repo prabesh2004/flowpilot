@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
 
+from api_models import ErrorResponse, RepositoryResponse
 from repository_inspector import (
     InvalidRepositoryIdError,
     RepositoryDataError,
@@ -12,14 +12,6 @@ from repository_inspector import (
 )
 
 
-class RepositoryResponse(BaseModel):
-    name: str
-    description: str | None
-    language: str | None
-    stars: int
-    url: str
-
-
 app = FastAPI()
 
 
@@ -28,7 +20,22 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/repositories/{owner}/{repo}", response_model=RepositoryResponse)
+@app.get(
+    "/repositories/{owner}/{repo}",
+    response_model=RepositoryResponse,
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid repository identifier."},
+        404: {
+            "model": ErrorResponse,
+            "description": "Repository missing or inaccessible.",
+        },
+        502: {
+            "model": ErrorResponse,
+            "description": "GitHub metadata could not be retrieved or used.",
+        },
+        504: {"model": ErrorResponse, "description": "The GitHub request timed out."},
+    },
+)
 def get_repository_report(owner: str, repo: str) -> RepositoryReport:
     repository_id = f"{owner}/{repo}"
     try:
