@@ -1,3 +1,4 @@
+import logging
 from unittest.mock import patch
 
 import httpx
@@ -125,23 +126,33 @@ def test_repository_endpoint_rejects_blank_owner_before_contacting_github():
     mock_get.assert_not_called()
 
 
-@pytest.mark.parametrize("error", [RepositoryRequestError, RepositoryDataError])
-def test_repository_endpoint_returns_502_when_github_metadata_is_unavailable(error):
-    with patch("repository_routes.inspect_repository", side_effect=error):
+@pytest.mark.parametrize("error_type", [RepositoryRequestError, RepositoryDataError])
+def test_repository_endpoint_logs_warning_and_returns_502(error_type, caplog):
+    with patch("repository_routes.inspect_repository", side_effect=error_type):
         response = client.get("/repositories/octocat/Hello-World")
 
     assert response.status_code == 502
     assert response.json() == {
         "detail": "Could not retrieve repository metadata from GitHub.",
     }
+    assert (
+        "repository_routes",
+        logging.WARNING,
+        f"GitHub repository inspection failed: {error_type.__name__}",
+    ) in caplog.record_tuples
 
 
-def test_repository_endpoint_returns_504_when_github_times_out():
+def test_repository_endpoint_logs_warning_and_returns_504_when_github_times_out(caplog):
     with patch("repository_routes.inspect_repository", side_effect=RepositoryTimeoutError):
         response = client.get("/repositories/octocat/Hello-World")
 
     assert response.status_code == 504
     assert response.json() == {"detail": "GitHub did not respond in time."}
+    assert (
+        "repository_routes",
+        logging.WARNING,
+        "GitHub repository request timed out",
+    ) in caplog.record_tuples
 
 
 def test_repository_endpoint_documents_error_responses():

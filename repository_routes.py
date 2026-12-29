@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, HTTPException
 
 from api_models import ErrorResponse, RepositoryResponse
@@ -12,6 +14,7 @@ from repository_inspector import (
 )
 
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -46,11 +49,13 @@ def get_repository_report(owner: str, repo: str) -> RepositoryReport:
             detail="Public repository not found or not accessible.",
         ) from error
     except RepositoryTimeoutError as error:
+        logger.warning("GitHub repository request timed out")
         raise HTTPException(
             status_code=504,
             detail="GitHub did not respond in time.",
         ) from error
     except (RepositoryRequestError, RepositoryDataError) as error:
+        logger.warning(f"GitHub repository inspection failed: {type(error).__name__}")
         raise HTTPException(
             status_code=502,
             detail="Could not retrieve repository metadata from GitHub.",
