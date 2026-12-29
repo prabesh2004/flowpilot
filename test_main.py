@@ -7,10 +7,9 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from api_models import RepositoryResponse
+from github_config import GITHUB_API_HEADERS, REQUEST_TIMEOUT_SECONDS
 from main import app
 from repository_inspector import (
-    GITHUB_API_HEADERS,
-    REQUEST_TIMEOUT_SECONDS,
     RepositoryDataError,
     RepositoryNotFoundError,
     RepositoryRequestError,

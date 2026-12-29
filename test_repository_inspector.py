@@ -3,9 +3,8 @@ from unittest.mock import Mock, patch
 import httpx
 import pytest
 
+from github_config import GITHUB_API_HEADERS, REQUEST_TIMEOUT_SECONDS
 from repository_inspector import (
-    GITHUB_API_HEADERS,
-    REQUEST_TIMEOUT_SECONDS,
     InvalidRepositoryIdError,
     RepositoryDataError,
     RepositoryNotFoundError,
