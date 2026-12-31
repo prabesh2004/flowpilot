@@ -62,13 +62,13 @@ def test_repository_endpoint_returns_report():
     }
 
     with patch(
-        "repository_routes.inspect_repository", return_value=expected_report
-    ) as mock_inspect:
+        "repository_routes.run_repository_workflow", return_value=expected_report
+    ) as mock_workflow:
         response = client.get("/repositories/octocat/Hello-World")
 
     assert response.status_code == 200
     assert response.json() == expected_report
-    mock_inspect.assert_called_once_with("octocat/Hello-World")
+    mock_workflow.assert_called_once_with("octocat/Hello-World")
 
 
 def test_repository_endpoint_builds_report_from_github_metadata():
@@ -105,7 +105,10 @@ def test_repository_endpoint_builds_report_from_github_metadata():
 
 
 def test_repository_endpoint_returns_404_for_missing_repository():
-    with patch("repository_routes.inspect_repository", side_effect=RepositoryNotFoundError):
+    with patch(
+        "repository_routes.run_repository_workflow",
+        side_effect=RepositoryNotFoundError,
+    ):
         response = client.get("/repositories/octocat/missing-repository")
 
     assert response.status_code == 404
@@ -127,7 +130,7 @@ def test_repository_endpoint_rejects_blank_owner_before_contacting_github():
 
 @pytest.mark.parametrize("error_type", [RepositoryRequestError, RepositoryDataError])
 def test_repository_endpoint_logs_warning_and_returns_502(error_type, caplog):
-    with patch("repository_routes.inspect_repository", side_effect=error_type):
+    with patch("repository_routes.run_repository_workflow", side_effect=error_type):
         response = client.get("/repositories/octocat/Hello-World")
 
     assert response.status_code == 502
@@ -142,7 +145,10 @@ def test_repository_endpoint_logs_warning_and_returns_502(error_type, caplog):
 
 
 def test_repository_endpoint_logs_warning_and_returns_504_when_github_times_out(caplog):
-    with patch("repository_routes.inspect_repository", side_effect=RepositoryTimeoutError):
+    with patch(
+        "repository_routes.run_repository_workflow",
+        side_effect=RepositoryTimeoutError,
+    ):
         response = client.get("/repositories/octocat/Hello-World")
 
     assert response.status_code == 504

@@ -10,8 +10,8 @@ from repository_inspector import (
     RepositoryReport,
     RepositoryRequestError,
     RepositoryTimeoutError,
-    inspect_repository,
 )
+from repository_workflow import run_repository_workflow
 
 
 logger = logging.getLogger(__name__)
@@ -37,7 +37,7 @@ router = APIRouter()
 def get_repository_report(owner: str, repo: str) -> RepositoryReport:
     repository_id = f"{owner}/{repo}"
     try:
-        return inspect_repository(repository_id)
+        return run_repository_workflow(repository_id)
     except InvalidRepositoryIdError as error:
         raise HTTPException(
             status_code=400,
