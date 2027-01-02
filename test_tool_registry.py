@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 import pytest
 
 from repository_inspector import inspect_repository
-from tool_registry import TOOL_DESCRIPTIONS, TOOLS, run_tool
+from tool_registry import TOOL_DESCRIPTIONS, TOOLS, run_tool, run_tool_with_inputs
 
 
 def test_registry_contains_repository_inspector():
@@ -49,3 +49,37 @@ def test_run_tool_rejects_unknown_name_without_calling_inspector():
             run_tool("unknown_tool", "octocat/Hello-World")
 
     fake_inspector.assert_not_called()
+
+
+def test_run_tool_with_inputs_passes_the_repository_id_to_the_runner():
+    with patch("tool_registry.run_tool") as mock_run:
+        result = run_tool_with_inputs(
+            "inspect_repository", {"repository_id": "octocat/Hello-World"}
+        )
+
+    mock_run.assert_called_once_with("inspect_repository", "octocat/Hello-World")
+    assert result is mock_run.return_value
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "inputs", "message"),
+    [
+        ([], {"repository_id": "octocat/Hello-World"}, "Tool name must be a string"),
+        ("inspect_repository", [], "Tool inputs must be an object"),
+        ("inspect_repository", {}, "Tool inputs must contain only repository_id"),
+        (
+            "inspect_repository",
+            {"repository_id": "octocat/Hello-World", "extra": True},
+            "Tool inputs must contain only repository_id",
+        ),
+        ("inspect_repository", {"repository_id": 42}, "repository_id must be a string"),
+    ],
+)
+def test_run_tool_with_inputs_rejects_invalid_values_before_running(
+    tool_name, inputs, message
+):
+    with patch("tool_registry.run_tool") as mock_run:
+        with pytest.raises(ValueError, match=message):
+            run_tool_with_inputs(tool_name, inputs)
+
+    mock_run.assert_not_called()
