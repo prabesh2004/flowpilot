@@ -13,7 +13,6 @@ from repository_inspector import (
     RepositoryDataError,
     RepositoryNotFoundError,
     RepositoryRequestError,
-    RepositoryTimeoutError,
 )
 
 
@@ -145,12 +144,24 @@ def test_repository_endpoint_logs_warning_and_returns_502(error_type, caplog):
 
 
 def test_repository_endpoint_logs_warning_and_returns_504_when_github_times_out(caplog):
+    caplog.set_level(logging.INFO, logger="repository_workflow")
+    github_url = "https://api.github.com/repos/octocat/Hello-World"
+    timeout_error = httpx.ReadTimeout(
+        "Simulated GitHub timeout",
+        request=httpx.Request("GET", github_url),
+    )
+
     with patch(
-        "repository_routes.run_repository_workflow",
-        side_effect=RepositoryTimeoutError,
-    ):
+        "repository_inspector.httpx.get",
+        side_effect=timeout_error,
+    ) as mock_get:
         response = client.get("/repositories/octocat/Hello-World")
 
+    mock_get.assert_called_once_with(
+        github_url,
+        headers=GITHUB_API_HEADERS,
+        timeout=REQUEST_TIMEOUT_SECONDS,
+    )
     assert response.status_code == 504
     assert response.json() == {"detail": "GitHub did not respond in time."}
     assert (
@@ -158,6 +169,11 @@ def test_repository_endpoint_logs_warning_and_returns_504_when_github_times_out(
         logging.WARNING,
         "GitHub repository request timed out",
     ) in caplog.record_tuples
+    assert (
+        "repository_workflow",
+        logging.INFO,
+        "Repository report built",
+    ) not in caplog.record_tuples
 
 
 def test_repository_endpoint_documents_error_responses():
