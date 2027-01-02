@@ -3,11 +3,25 @@ from unittest.mock import Mock, patch
 import pytest
 
 from repository_inspector import inspect_repository
-from tool_registry import TOOLS, run_tool
+from tool_registry import TOOL_DESCRIPTIONS, TOOLS, run_tool
 
 
 def test_registry_contains_repository_inspector():
     assert TOOLS["inspect_repository"] is inspect_repository
+
+
+def test_tool_descriptions_match_registered_tools():
+    assert TOOL_DESCRIPTIONS.keys() == TOOLS.keys()
+
+
+def test_inspector_schema_requires_only_a_repository_id_string():
+    schema = TOOL_DESCRIPTIONS["inspect_repository"]["input_schema"]
+
+    assert schema["type"] == "object"
+    assert list(schema["properties"]) == ["repository_id"]
+    assert schema["properties"]["repository_id"]["type"] == "string"
+    assert schema["required"] == ["repository_id"]
+    assert schema["additionalProperties"] is False
 
 
 def test_run_tool_passes_repository_id_and_returns_report():
