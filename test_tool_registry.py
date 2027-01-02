@@ -1,7 +1,9 @@
 from unittest.mock import Mock, patch
 
+import httpx
 import pytest
 
+from github_config import GITHUB_API_HEADERS, REQUEST_TIMEOUT_SECONDS
 from repository_inspector import inspect_repository
 from tool_registry import TOOL_DESCRIPTIONS, TOOLS, run_tool, run_tool_with_inputs
 
@@ -59,6 +61,39 @@ def test_run_tool_with_inputs_passes_the_repository_id_to_the_runner():
 
     mock_run.assert_called_once_with("inspect_repository", "octocat/Hello-World")
     assert result is mock_run.return_value
+
+
+def test_run_tool_with_inputs_builds_report_from_github_metadata():
+    github_url = "https://api.github.com/repos/octocat/Hello-World"
+    github_response = httpx.Response(
+        status_code=200,
+        request=httpx.Request("GET", github_url),
+        json={
+            "name": "Hello-World",
+            "description": None,
+            "language": "Python",
+            "stargazers_count": 42,
+            "html_url": "https://github.com/octocat/Hello-World",
+        },
+    )
+
+    with patch("repository_inspector.httpx.get", return_value=github_response) as mock_get:
+        report = run_tool_with_inputs(
+            "inspect_repository", {"repository_id": "octocat/Hello-World"}
+        )
+
+    mock_get.assert_called_once_with(
+        github_url,
+        headers=GITHUB_API_HEADERS,
+        timeout=REQUEST_TIMEOUT_SECONDS,
+    )
+    assert report == {
+        "name": "Hello-World",
+        "description": None,
+        "language": "Python",
+        "stars": 42,
+        "url": "https://github.com/octocat/Hello-World",
+    }
 
 
 @pytest.mark.parametrize(
